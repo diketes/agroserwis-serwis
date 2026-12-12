@@ -11,13 +11,19 @@
   .naglowek p{font-size:.82rem;color:rgba(255,255,255,.75);margin-top:4px}
   form{padding:22px}
   label{display:block;font-size:.78rem;font-weight:700;color:#475569;margin:12px 0 4px}
-  label .req{color:#dc2626}
+  label .req,.req{color:#dc2626}
   input,textarea{width:100%;padding:11px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:.95rem;font-family:inherit}
   input:focus,textarea:focus{outline:none;border-color:#16a34a}
   .rzad{display:flex;gap:10px}.rzad>div{flex:1}
   button{width:100%;margin-top:18px;padding:15px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:1.05rem;font-weight:900;cursor:pointer}
   button:disabled{opacity:.6}
-  .stopka{text-align:center;font-size:.75rem;color:#94a3b8;padding:0 22px 22px}
+  .podpowiedz{font-size:.74rem;color:#64748b;margin-top:6px;line-height:1.4}
+  .info-dane{font-size:.74rem;color:#64748b;line-height:1.5;margin-top:14px;background:#f8fafc;border-radius:10px;padding:10px 12px}
+  .info-dane a,.zgoda a{color:#16a34a;font-weight:700}
+  .zgoda{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:400;font-size:.8rem;color:#475569;line-height:1.45;cursor:pointer}
+  .zgoda input{margin-top:2px;flex:none;width:18px;height:18px;accent-color:#16a34a}
+  .stopka{text-align:center;font-size:.75rem;color:#94a3b8;padding:0 22px 22px;line-height:1.7}
+  .stopka a{color:#94a3b8}
   #wynik{display:none;padding:34px 24px;text-align:center}
   #wynik .ikona{font-size:3rem;margin-bottom:10px}#wynik h2{font-size:1.15rem;color:#15803d;margin-bottom:8px}
   #wynik p{font-size:.9rem;color:#475569;line-height:1.6}
@@ -29,26 +35,32 @@
 <div class="karta">
   <div class="naglowek"><div class="logo">⚙️</div><h1>Agroserwis Nysa — zgłoszenie naprawy</h1>
   <p>Wypełnij formularz — przyjmiemy Twój sprzęt do serwisu i dostaniesz link do śledzenia naprawy</p></div>
-  <form id="formularz">
-    <label>Imię i nazwisko <span class="req">*</span></label>
-    <input name="klient_nazwa" required maxlength="120" placeholder="Jan Kowalski">
+  <form id="formularz" novalidate>
+    <label for="f-nazwa">Imię i nazwisko <span class="req">*</span></label>
+    <input id="f-nazwa" name="klient_nazwa" required maxlength="120" autocomplete="name" placeholder="Jan Kowalski">
     <div class="rzad">
-      <div><label>Telefon</label><input name="klient_telefon" type="tel" maxlength="30" placeholder="500 000 000"></div>
-      <div><label>E-mail</label><input name="klient_email" type="email" maxlength="120" placeholder="jan@email.com"></div>
+      <div><label for="f-tel">Telefon</label><input id="f-tel" name="klient_telefon" type="tel" maxlength="30" autocomplete="tel" placeholder="500 000 000"></div>
+      <div><label for="f-email">E-mail</label><input id="f-email" name="klient_email" type="email" maxlength="120" autocomplete="email" placeholder="jan@email.com"></div>
     </div>
+    <div class="podpowiedz">Podaj telefon albo e-mail <span class="req">*</span> — inaczej nie skontaktujemy się w sprawie naprawy.</div>
     <div class="rzad">
-      <div><label>Marka sprzętu</label><input name="marka" maxlength="60" placeholder="np. VENOM"></div>
-      <div><label>Model</label><input name="model" maxlength="60" placeholder="np. GS-460"></div>
+      <div><label for="f-marka">Marka sprzętu</label><input id="f-marka" name="marka" maxlength="60" placeholder="np. VENOM"></div>
+      <div><label for="f-model">Model</label><input id="f-model" name="model" maxlength="60" placeholder="np. GS-460"></div>
     </div>
-    <label>Nr seryjny (jeśli znasz)</label>
-    <input name="nr_seryjny" maxlength="60" placeholder="z tabliczki znamionowej">
-    <label>Opis usterki <span class="req">*</span></label>
-    <textarea name="opis_usterki" required rows="4" maxlength="2000" placeholder="Opisz, co się dzieje ze sprzętem..."></textarea>
+    <label for="f-ser">Nr seryjny (jeśli znasz)</label>
+    <input id="f-ser" name="nr_seryjny" maxlength="60" placeholder="z tabliczki znamionowej">
+    <label for="f-opis">Opis usterki <span class="req">*</span></label>
+    <textarea id="f-opis" name="opis_usterki" required rows="4" maxlength="2000" placeholder="Opisz, co się dzieje ze sprzętem..."></textarea>
     <div class="hp"><label>Firma</label><input name="firma" tabindex="-1" autocomplete="off"></div>
+    <div class="info-dane" id="info-dane">Administratorem Twoich danych jest Agroserwis Nysa. Dane z formularza wykorzystamy do obsługi zgłoszenia, kontaktu w sprawie naprawy i ewentualnej reklamacji. <a href="regulamin.html#dane" target="_blank" rel="noopener">Informacja o danych osobowych</a></div>
+    <label class="zgoda">
+      <input type="checkbox" id="f-zgoda" name="zgoda" value="1">
+      <span>Akceptuję <a href="regulamin.html#warunki" target="_blank" rel="noopener">warunki serwisu</a> i potwierdzam, że zapoznałem(-am) się z <a href="regulamin.html#dane" target="_blank" rel="noopener">informacją o przetwarzaniu danych osobowych</a>. <span class="req">*</span></span>
+    </label>
     <button type="submit" id="wyslij">Wyślij zgłoszenie</button>
-    <div id="blad"></div>
+    <div id="blad" role="alert"></div>
   </form>
-  <div class="stopka">Agroserwis Nysa · ul. Dmowskiego 2, 48-303 Nysa · tel. 880 109 005</div>
+  <div class="stopka">Agroserwis Nysa · ul. Dmowskiego 2, 48-303 Nysa · tel. 880 109 005<br><a href="regulamin.html">Dane osobowe i warunki serwisu</a></div>
   <div id="wynik">
     <div class="ikona">✅</div><h2>Zgłoszenie przyjęte!</h2>
     <p>Twój numer zgłoszenia:<span class="numer" id="wynikNumer"></span>
@@ -58,25 +70,54 @@
 </div>
 <script>
 const API = 'https://jjvuwpaegfgitlvqbdjb.supabase.co/functions/v1/serwis';
-const STRONY = location.origin + location.pathname.replace(/reklamacja\.html$/, '');
-document.getElementById('formularz').addEventListener('submit', async (ev) => {
+// wersja tekstów (regulamin.html: „Wersja tekstu”), które klient zaakceptował — zapisywana przy zgłoszeniu (akceptacja)
+const WERSJA_KLAUZUL = '2026-11-30-d0e86ce4';
+// katalog stron (GitHub Pages) — działa także dla adresu bez „.html” (…/reklamacja) i z „/” na końcu
+const STRONY = location.origin + location.pathname.replace(/[^/]*$/, '');
+const form = document.getElementById('formularz');
+const blad = document.getElementById('blad');
+function pokazBlad(tekst, pole) {
+  blad.textContent = tekst;
+  blad.style.display = 'block';
+  if (pole) pole.focus();
+}
+form.addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const f = ev.target, btn = document.getElementById('wyslij'), blad = document.getElementById('blad');
-  blad.style.display = 'none'; btn.disabled = true; btn.textContent = 'Wysyłanie...';
-  const dane = {}; new FormData(f).forEach((v, k) => { dane[k] = v; });
+  const f = ev.target, btn = document.getElementById('wyslij');
+  if (btn.disabled) return;
+  blad.style.display = 'none';
+  const el = f.elements;
+  // te same warunki sprawdza funkcja serwisu (zwraca błąd z opisem) — tu tylko szybciej i przy właściwym polu
+  if (!el.klient_nazwa.value.trim()) return pokazBlad('Podaj imię i nazwisko', el.klient_nazwa);
+  if (!el.klient_telefon.value.trim() && !el.klient_email.value.trim()) return pokazBlad('Podaj telefon albo e-mail — inaczej nie skontaktujemy się w sprawie naprawy', el.klient_telefon);
+  if (!el.opis_usterki.value.trim()) return pokazBlad('Opisz usterkę', el.opis_usterki);
+  if (!el.zgoda.checked) return pokazBlad('Zaznacz, że akceptujesz warunki serwisu i znasz informację o danych osobowych', el.zgoda);
+  btn.disabled = true; btn.textContent = 'Wysyłanie...';
+  const dane = {};
+  new FormData(f).forEach((v, k) => { dane[k] = v; });
+  dane.zgoda = el.zgoda.checked === true;
+  dane.wersja_klauzul = WERSJA_KLAUZUL;
   try {
-    const r = await fetch(API + '/api/reklamacja', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dane) });
-    const j = await r.json();
-    if (!r.ok || !j.ok) throw new Error(j.error || 'Błąd wysyłania');
+    let r;
+    try { r = await fetch(API + '/api/reklamacja', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dane) }); }
+    catch (e) { throw new Error('Nie udało się połączyć z serwisem — sprawdź internet i spróbuj ponownie'); }
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }   // odpowiedź nie-JSON (np. strona błędu) — czytelny komunikat niżej
+    if (!r.ok || !j || !j.ok) {
+      throw new Error((j && j.error) || (r.status >= 500 ? 'Serwis chwilowo nie odpowiada — spróbuj ponownie za chwilę albo zadzwoń: 880 109 005' : 'Nie udało się wysłać zgłoszenia — spróbuj ponownie'));
+    }
     f.style.display = 'none';
-    document.getElementById('wynikNumer').textContent = j.numer;
+    document.getElementById('wynikNumer').textContent = j.numer || '';
     const a = document.getElementById('wynikLink');
-    // link śledzenia = strona na GitHub Pages z tokenem
-    if (j.token) a.href = STRONY + 'sledz.html#' + j.token; else a.style.display = 'none';
+    // link śledzenia = strona sledz.html obok tej strony, z tokenem po „#”
+    const token = typeof j.token === 'string' && /^[a-f0-9]{28}$/.test(j.token) ? j.token : '';
+    if (token) a.href = STRONY + 'sledz.html#' + token;
+    else if (typeof j.tracking_url === 'string' && /^https:\/\//.test(j.tracking_url)) a.href = j.tracking_url;
+    else a.style.display = 'none';
     document.getElementById('wynik').style.display = 'block';
   } catch (e) {
-    blad.textContent = e.message || 'Nie udało się wysłać — spróbuj ponownie';
-    blad.style.display = 'block'; btn.disabled = false; btn.textContent = 'Wyślij zgłoszenie';
+    pokazBlad(e.message || 'Nie udało się wysłać — spróbuj ponownie');
+    btn.disabled = false; btn.textContent = 'Wyślij zgłoszenie';
   }
 });
 </script></body></html>
