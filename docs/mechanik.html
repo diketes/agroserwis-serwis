@@ -32,23 +32,51 @@ p{font-size:.88rem;color:#64748b;line-height:1.5}
 (function () {
   var disc = document.querySelector('meta[name="discovery"]').content;
   var q = new URLSearchParams(location.search);
-  var cel = q.has('pobierz') ? '/pobierz' : '/mobile' + (q.get('m') ? '?m=' + encodeURIComponent(q.get('m')) : '');
+  var cel = q.has('pobierz') ? '/pobierz' : q.has('tablet') ? '/tablet' : '/mobile' + (q.get('m') ? '?m=' + encodeURIComponent(q.get('m')) : '');
   var box = document.getElementById('box');
   function blad(tekst) {
     box.innerHTML = '<div class="ico">📡</div><h1>Warsztat niedostępny</h1><p>' + tekst + '</p>' +
       '<button class="btn" onclick="location.reload()">Spróbuj ponownie</button>' +
       '<p style="margin-top:14px;font-size:.75rem">Komputer w warsztacie musi być włączony, a program Agroserwis Serwis uruchomiony.</p>';
   }
+  // adres programu — tylko https://<nazwa>.trycloudflare.com (publiczny tunel) albo https://<maszyna>.<tailnet>.ts.net (Tailscale,
+  // pakiet TS 1.12.2026) — jak apka Android. Inny adres w chmurze = nie przekierowujemy: ktoś, kto zmieniłby wpis, nie może odesłać
+  // mechanika na obcą stronę logowania
+  var ETYKIETA = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+  var ADRES_TUNELU = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/;
+  var ADRES_TAILSCALE = new RegExp('^https://' + ETYKIETA + '\\.' + ETYKIETA + '\\.ts\\.net/?$');
   fetch(disc + '?_=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (z) {
       var url = String(z.marka || '').trim();
-      if (!/^https:\/\//.test(url)) { blad('Program w warsztacie jest wyłączony albo nie ma połączenia z internetem.'); return; }
-      // sprawdź, czy tunel faktycznie żyje, zanim przekierujemy
+      if (!url) { blad('Program w warsztacie jest wyłączony albo nie ma połączenia z internetem.'); return; }
+      var tailscale = ADRES_TAILSCALE.test(url);
+      if (!tailscale && !ADRES_TUNELU.test(url)) { blad('Zapisany adres warsztatu ma nieprawidłową postać, więc nie otwieram go. Zeskanuj kod QR z okna „Połącz telefon” na komputerze w warsztacie albo poproś szefa o sprawdzenie programu.'); return; }
+      url = url.replace(/\/$/, '');
+      // sprawdź, czy program faktycznie odpowiada, zanim przekierujemy
       return fetch(url + '/api/ja', { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('tunel ' + r.status);
         location.replace(url + cel);
-      }).catch(function () { blad('Adres warsztatu jest zapisany, ale nie odpowiada. Program pewnie właśnie startuje — odczekaj chwilę.'); });
+      }).catch(function () {
+        if (!tailscale) { blad('Adres warsztatu jest zapisany, ale nie odpowiada. Program pewnie właśnie startuje — odczekaj chwilę.'); return; }
+        // Tailscale: adres działa tylko z włączoną aplikacją Tailscale (to samo konto co komputer w warsztacie)
+        blad('Nie ma połączenia z warsztatem przez Tailscale. Włącz aplikację Tailscale na tym telefonie (to samo konto co komputer w warsztacie) i spróbuj ponownie.');
+        // D6 (paczka 12.12): nowy telefon nie ma jeszcze Tailscale — najpierw Tailscale ze Sklepu Play albo apka pobrana w Wi-Fi
+        // warsztatu (kod „Pobierz apkę” w oknie „Połącz telefon” działa tam przez adres w sieci lokalnej)
+        var nowy = document.createElement('p');
+        nowy.id = 'nowyTelefon'; nowy.style.marginTop = '14px';
+        nowy.textContent = q.has('pobierz')
+          ? 'Nowy telefon? Połącz go z Wi-Fi warsztatu i zeskanuj kod „Pobierz apkę” w oknie „Połącz telefon” na komputerze — albo najpierw zainstaluj Tailscale ze Sklepu Play (to samo konto co komputer w warsztacie).'
+          : 'Nowy telefon? Najpierw zainstaluj Tailscale ze Sklepu Play i zaloguj się na to samo konto co komputer w warsztacie — albo w Wi-Fi warsztatu zeskanuj kod „Pobierz apkę” w oknie „Połącz telefon”.';
+        box.appendChild(nowy);
+        var sklep = document.createElement('a');
+        sklep.className = 'btn'; sklep.id = 'sklepTs'; sklep.href = 'https://play.google.com/store/apps/details?id=com.tailscale.ipn';
+        sklep.target = '_blank'; sklep.rel = 'noopener'; sklep.textContent = 'Tailscale w Sklepie Play';
+        box.appendChild(sklep);
+        var a = document.createElement('a');
+        a.className = 'btn gray'; a.id = 'otworzTs'; a.href = url + cel; a.textContent = 'Otwórz mimo to';
+        box.appendChild(a);
+      });
     })
     .catch(function () { blad('Nie udało się sprawdzić adresu warsztatu (brak internetu?).'); });
 })();
