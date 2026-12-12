@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Informacja o danych osobowych i warunki serwisu — Agroserwis Nysa</title>
+<!-- Treść = domyślne teksty programu (main.js: DEFAULT_KLAUZULE_RODO i DEFAULT_KLAUZULE_WARUNKI, dane firmy z Ustawień puste).
+     Program linkuje tu do #dane i #warunki (e-maile, SMS {rodo}, formularz zgłoszenia). Strona jest statyczna: gdy właściciel zmieni
+     klauzule w Ustawieniach → Klauzule (albo uzupełni dane firmy), trzeba poprawić też ten plik i wersję poniżej (test ui/120 to pilnuje).
+     TREŚĆ DO WERYFIKACJI PRZEZ PRAWNIKA (audyt 30.11). -->
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f1f5f9;min-height:100vh;padding:24px 14px}
+  .karta{max-width:720px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,.08);overflow:hidden}
+  .naglowek{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;padding:26px 24px;text-align:center}
+  .naglowek .logo{font-size:2rem;margin-bottom:6px}.naglowek h1{font-size:1.2rem;font-weight:900}
+  .naglowek p{font-size:.82rem;color:rgba(255,255,255,.75);margin-top:4px}
+  .spis{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:16px 22px 0}
+  .spis a{font-size:.8rem;font-weight:700;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:100px;padding:7px 14px;text-decoration:none}
+  .tresc{padding:22px 24px 24px}
+  h2{font-size:1rem;color:#166534;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid #dcfce7;scroll-margin-top:12px}
+  h2:first-child{margin-top:0}
+  p{font-size:.9rem;color:#334155;line-height:1.6;margin-bottom:8px}
+  .wersja{font-size:.75rem;color:#94a3b8;margin-top:16px}
+  .stopka{text-align:center;font-size:.75rem;color:#94a3b8;padding:0 22px 22px;line-height:1.7}
+  .stopka a{color:#94a3b8}
+</style></head><body>
+<div class="karta">
+  <div class="naglowek"><div class="logo">⚙️</div><h1>Agroserwis Nysa — dane osobowe i warunki serwisu</h1>
+  <p>Jak przetwarzamy dane klientów i na jakich warunkach przyjmujemy sprzęt do naprawy</p></div>
+  <nav class="spis" aria-label="Spis treści"><a href="#dane">Dane osobowe (RODO)</a><a href="#warunki">Warunki serwisu</a></nav>
+  <div class="tresc">
+    <h2 id="dane">Informacja o przetwarzaniu danych osobowych (RODO)</h2>
+    <p>Administratorem Twoich danych osobowych jest Agroserwis Nysa, ul. Dmowskiego 2, 48-303 Nysa. W sprawach danych osobowych możesz się z nami skontaktować telefonicznie (880 109 005) albo osobiście w serwisie.</p>
+    <p>Cele i podstawy prawne przetwarzania: (1) przyjęcie i wykonanie zlecenia serwisowego oraz kontakt w sprawie naprawy i odbioru sprzętu — art. 6 ust. 1 lit. b RODO (umowa); (2) wystawienie i przechowywanie dokumentów sprzedaży i księgowych — art. 6 ust. 1 lit. c RODO (obowiązek prawny); (3) obsługa reklamacji i gwarancji, dokumentacja stanu sprzętu (zdjęcia, podpis przy przyjęciu i odbiorze), ustalenie, dochodzenie i obrona roszczeń — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes administratora).</p>
+    <p>Odbiorcy danych: dostawcy usług, z których korzystamy przy obsłudze zleceń — przechowywanie danych i strona śledzenia naprawy (Supabase, GitHub), poczta e-mail (Google), wysyłka SMS (SMSAPI — LINK Mobility), połączenie z telefonami i tabletami serwisu (Cloudflare), komunikator WhatsApp (Meta) — gdy kontaktujemy się przez WhatsApp, asystent AI (Google) — tylko wtedy, gdy z niego korzystamy; a także biuro rachunkowe oraz organy uprawnione z mocy prawa.</p>
+    <p>Przekazywanie danych poza Europejski Obszar Gospodarczy: niektórzy z tych dostawców (m.in. Google, Cloudflare, GitHub, Meta) mogą przetwarzać dane także poza EOG, w tym w USA — na podstawie decyzji Komisji Europejskiej stwierdzającej odpowiedni stopień ochrony (EU-US Data Privacy Framework) albo standardowych klauzul umownych zatwierdzonych przez Komisję Europejską.</p>
+    <p>Okres przechowywania: dane zlecenia — przez czas jego realizacji, a następnie do upływu okresu gwarancji, rękojmi i przedawnienia roszczeń związanych ze zleceniem; dane z dokumentów księgowych — przez okres wymagany przepisami podatkowymi (zwykle 5 lat od końca roku, w którym upłynął termin płatności podatku). Historię wysłanych SMS-ów usuwamy po 12 miesiącach.</p>
+    <p>Twoje prawa: dostęp do danych i otrzymanie ich kopii, sprostowanie, usunięcie, ograniczenie przetwarzania, przeniesienie danych oraz sprzeciw wobec przetwarzania opartego na prawnie uzasadnionym interesie (art. 21 RODO). Masz też prawo wnieść skargę do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa, www.uodo.gov.pl).</p>
+    <p>Źródło danych: dane podajesz nam sam(a) — przy przyjęciu sprzętu, przez telefon albo w formularzu na stronie. Gdy zlecenie powstaje z zamówienia złożonego w naszym sklepie internetowym albo przez platformę sprzedażową (np. Allegro), dane (imię i nazwisko, telefon, e-mail, numer zamówienia) pochodzą z tego zamówienia.</p>
+    <p>Podanie danych jest dobrowolne, ale bez danych kontaktowych nie możemy przyjąć zlecenia ani poinformować Cię o naprawie. Twoich danych nie używamy do zautomatyzowanego podejmowania decyzji ani do profilowania.</p>
+    <h2 id="warunki">Warunki przyjęcia sprzętu do serwisu</h2>
+    <p>1. Stan sprzętu i opis usterki zapisujemy w zleceniu przy przyjęciu — na podstawie oględzin i informacji od klienta. Serwis odpowiada za uszkodzenia sprzętu powstałe z jego winy w czasie, gdy sprzęt jest w serwisie; nie odpowiada za usterki istniejące już przy przyjęciu, także takie, których nie dało się wtedy zauważyć.</p>
+    <p>2. Diagnostyka jest bezpłatna, jeśli klient zleci naprawę. W przypadku rezygnacji z naprawy po diagnozie serwis pobiera opłatę za diagnostykę w wysokości 50 zł.</p>
+    <p>3. Jeśli w trakcie naprawy okaże się, że koszt przekroczy ustaloną kwotę lub potrzebne są dodatkowe części, serwis skontaktuje się z klientem przed wykonaniem dodatkowych prac.</p>
+    <p>4. Termin naprawy jest orientacyjny i może się wydłużyć w razie oczekiwania na części.</p>
+    <p>5. Na wykonaną naprawę i wymienione części serwis udziela 3 miesięcy gwarancji (nie dotyczy części dostarczonych przez klienta oraz uszkodzeń wynikających z niewłaściwej eksploatacji). Gwarancja nie wyłącza, nie ogranicza ani nie zawiesza uprawnień klienta wynikających z przepisów prawa — w szczególności uprawnień konsumenta w razie niezgodności usługi z umową (rękojmi).</p>
+    <p>6. Prosimy o odbiór sprzętu w ciągu 14 dni od powiadomienia o zakończeniu naprawy albo o rezygnacji z niej. Po tym terminie serwis może naliczyć opłatę za przechowywanie w wysokości 5 zł za każdy kolejny dzień. Jeśli sprzęt mimo ponownego wezwania nie zostanie odebrany, serwis postąpi z nim zgodnie z przepisami prawa.</p>
+    <p>7. Serwis nie odpowiada za paliwo, oleje, akcesoria i inne rzeczy pozostawione w sprzęcie, jeśli nie zostały wpisane do zlecenia.</p>
+    <p>8. Podstawą odbioru sprzętu jest niniejsze zlecenie lub dokument tożsamości.</p>
+    <p>9. W sprawie zlecenia serwis kontaktuje się z klientem telefonicznie, SMS-em, e-mailem albo przez WhatsApp (jeśli klient z niego korzysta) i dokumentuje stan sprzętu zdjęciami. Zasady przetwarzania danych osobowych opisuje informacja o danych osobowych.</p>
+    <p class="wersja">Wersja tekstu: <span id="wersja">2026-11-30-d0e86ce4</span></p>
+  </div>
+  <div class="stopka">Agroserwis Nysa · ul. Dmowskiego 2, 48-303 Nysa · tel. 880 109 005<br><a href="reklamacja.html">Zgłoś naprawę przez stronę</a></div>
+</div>
+</body></html>
