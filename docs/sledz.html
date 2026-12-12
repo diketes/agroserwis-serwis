@@ -11,33 +11,60 @@
   .body{padding:22px}
   .numer{font-family:monospace;font-size:1.35rem;font-weight:900;color:#16a34a;text-align:center;margin-bottom:14px}
   .status{padding:14px;border-radius:12px;text-align:center;font-weight:900;font-size:1.05rem;margin-bottom:18px}
+  .opis{font-size:.86rem;color:#475569;line-height:1.5;text-align:center;margin:-8px 0 16px}
   .wiersz{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f1f5f9;font-size:.9rem}
   .wiersz span:first-child{color:#64748b}.wiersz span:last-child{font-weight:700;color:#1e293b}
-  .lad{text-align:center;color:#94a3b8;padding:40px 0}
+  .lad{text-align:center;color:#94a3b8;padding:40px 0;line-height:1.6}
+  .lad button{margin-top:14px;padding:10px 22px;border:none;border-radius:100px;background:#16a34a;color:#fff;font-weight:800;font-size:.9rem;cursor:pointer}
+  .stopka{text-align:center;font-size:.75rem;color:#94a3b8;padding:0 22px 20px;line-height:1.7}
+  .stopka a{color:#94a3b8}
 </style></head><body>
 <div class="karta">
   <div class="top"><div class="logo">⚙️</div><h1>Agroserwis Nysa — status naprawy</h1></div>
   <div class="body" id="tresc"><div class="lad">Ładowanie...</div></div>
+  <div class="stopka">Agroserwis Nysa · ul. Dmowskiego 2, 48-303 Nysa · tel. 880 109 005<br><a href="regulamin.html">Dane osobowe i warunki</a></div>
 </div>
 <script>
 const API = 'https://jjvuwpaegfgitlvqbdjb.supabase.co/functions/v1/serwis';
 const KOLORY = {'Przyjęto':['#dbeafe','#1d4ed8'],'W naprawie':['#fef3c7','#854d0e'],'Czeka na części':['#ffedd5','#9a3412'],'Gotowe':['#dcfce7','#15803d'],'Wydano':['#e2e8f0','#475569']};
+const CZEKA_NA_SPRZET = 'Zgłoszenie przyjęte — czekamy na sprzęt';
 const d = s => s ? new Date(s).toLocaleDateString('pl-PL') : '—';
 const e = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const token = (location.hash || location.search).replace(/^[#?]/,'').replace(/^token=/,'').replace(/[^a-f0-9]/g,'');
-fetch(API + '/api/sledz/' + token).then(r => { if(!r.ok) throw 0; return r.json(); }).then(z => {
-  const k = KOLORY[z.status] || KOLORY['Przyjęto'];
-  document.getElementById('tresc').innerHTML =
-    '<div class="numer">' + e(z.numer) + '</div>' +
-    '<div class="status" style="background:' + k[0] + ';color:' + k[1] + '">' + e(z.status) + '</div>' +
-    (z.klient_imie ? '<div class="wiersz"><span>Klient</span><span>' + e(z.klient_imie) + '</span></div>' : '') +
-    '<div class="wiersz"><span>Sprzęt</span><span>' + (e([z.marka, z.model].filter(Boolean).join(' ')) || '—') + '</span></div>' +
-    (z.nr_seryjny ? '<div class="wiersz"><span>Nr seryjny</span><span>' + e(z.nr_seryjny) + '</span></div>' : '') +
-    '<div class="wiersz"><span>Przyjęto</span><span>' + d(z.data_przyjecia) + '</span></div>' +
-    '<div class="wiersz"><span>Gotowe</span><span>' + d(z.data_gotowosci) + '</span></div>' +
-    '<div class="wiersz"><span>Wydano</span><span>' + d(z.data_wydania) + '</span></div>' +
-    (z.koszt_calkowity ? '<div class="wiersz"><span>Koszt</span><span>' + Number(z.koszt_calkowity).toFixed(2) + ' zł</span></div>' : '');
-}).catch(() => {
-  document.getElementById('tresc').innerHTML = '<div class="lad">Nie znaleziono zlecenia</div>';
-});
+const tresc = document.getElementById('tresc');
+function komunikat(tekst, ponow) {
+  tresc.innerHTML = '<div class="lad">' + tekst + (ponow ? '<br><button type="button" id="ponow">Spróbuj ponownie</button>' : '') + '</div>';
+  const b = document.getElementById('ponow');
+  if (b) b.onclick = wczytaj;
+}
+function wczytaj() {
+  if (!token) { komunikat('Brak numeru zlecenia w linku — otwórz link z wiadomości od serwisu albo zadzwoń: 880 109 005'); return; }
+  komunikat('Ładowanie...');
+  fetch(API + '/api/sledz/' + token, { cache: 'no-store' }).then(r => {
+    // tylko 404 = „nie ma takiego zlecenia”; inne błędy (serwer chwilowo nie odpowiada) — „Spróbuj ponownie”
+    if (r.status === 404) return { brak: true };
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(z => {
+    if (z.brak) { komunikat('Nie znaleziono zlecenia — sprawdź link albo zadzwoń do serwisu: 880 109 005'); return; }
+    // zgłoszenie ze strony przed przyjęciem sprzętu: „czekamy na sprzęt” zamiast „przyjęty do serwisu”
+    const czeka = z.zrodlo === 'www' && z.status === 'Przyjęto';
+    const opisStatusu = z.status_opis || (czeka ? CZEKA_NA_SPRZET : z.status);
+    const k = KOLORY[z.status] || KOLORY['Przyjęto'];
+    tresc.innerHTML =
+      '<div class="numer">' + e(z.numer) + '</div>' +
+      '<div class="status" style="background:' + k[0] + ';color:' + k[1] + '">' + e(opisStatusu) + '</div>' +
+      (czeka ? '<div class="opis">Otrzymaliśmy Twoje zgłoszenie. Skontaktujemy się w sprawie dostarczenia sprzętu do serwisu.</div>' : '') +
+      (z.klient_imie ? '<div class="wiersz"><span>Klient</span><span>' + e(z.klient_imie) + '</span></div>' : '') +
+      '<div class="wiersz"><span>Sprzęt</span><span>' + (e([z.marka, z.model].filter(Boolean).join(' ')) || '—') + '</span></div>' +
+      (z.nr_seryjny ? '<div class="wiersz"><span>Nr seryjny</span><span>' + e(z.nr_seryjny) + '</span></div>' : '') +
+      '<div class="wiersz"><span>' + (czeka ? 'Zgłoszono' : 'Przyjęto') + '</span><span>' + d(z.data_przyjecia) + '</span></div>' +
+      '<div class="wiersz"><span>Gotowe</span><span>' + d(z.data_gotowosci) + '</span></div>' +
+      '<div class="wiersz"><span>Wydano</span><span>' + d(z.data_wydania) + '</span></div>' +
+      (z.koszt_calkowity ? '<div class="wiersz"><span>Koszt</span><span>' + Number(z.koszt_calkowity).toFixed(2) + ' zł</span></div>' : '');
+  }).catch(() => {
+    komunikat('Nie udało się sprawdzić statusu naprawy — sprawdź internet i spróbuj ponownie.', true);
+  });
+}
+wczytaj();
 </script></body></html>
