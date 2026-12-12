@@ -12,10 +12,18 @@
   .typy{display:flex;gap:8px;margin-bottom:16px}
   .typ{flex:1;padding:13px;border-radius:12px;border:2px solid #334155;background:none;color:#94a3b8;font-size:.95rem;font-weight:800;cursor:pointer}
   .typ.active{border-color:#16a34a;background:#14532d;color:#dcfce7}
-  .foto-btn{width:100%;padding:20px;border:none;border-radius:16px;background:#16a34a;color:#fff;font-size:1.25rem;font-weight:900;cursor:pointer;margin-bottom:14px}
+  .foto-btn{display:block;position:relative;text-align:center;width:100%;padding:20px;border:none;border-radius:16px;background:#16a34a;color:#fff;font-size:1.25rem;font-weight:900;cursor:pointer;margin-bottom:14px}
+  .foto-btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .galeria{background:#334155;font-size:1rem;padding:14px}
   #status{text-align:center;font-size:.9rem;min-height:24px;margin-bottom:12px;color:#4ade80;font-weight:700}
   #lista{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-  #lista img{width:100px;height:100px;object-fit:cover;border-radius:10px;border:2px solid #16a34a}
+  .kaf{position:relative;width:100px;height:100px;border-radius:10px;overflow:hidden;border:2px solid #334155;background:#1e293b}
+  .kaf.ok{border-color:#16a34a}.kaf.blad{border-color:#f87171}
+  .kaf img{width:100%;height:100%;object-fit:cover;display:block}
+  .kaf .pas{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(0,0,0,.45)}
+  .kaf .pas i{display:block;height:100%;width:0;background:#4ade80;transition:width .2s}
+  .kaf .znak{position:absolute;top:4px;right:6px;font-weight:900;text-shadow:0 1px 2px #000}
+  .kaf button{position:absolute;inset:auto 4px 10px 4px;padding:4px;border:none;border-radius:8px;background:#f87171;color:#fff;font-weight:800;font-size:.75rem}
 </style></head><body>
 <div class="head">
   <div class="brand">⚙️ Agroserwis Nysa</div>
@@ -26,12 +34,263 @@
   <button class="typ active" id="tPrzed" onclick="ustawTyp('przed')">🔧 Przed naprawą</button>
   <button class="typ" id="tPo" onclick="ustawTyp('po')">✅ Po naprawie</button>
 </div>
-<button class="foto-btn" onclick="document.getElementById('plik').click()">📷 Zrób zdjęcie</button>
-<input type="file" id="plik" accept="image/*" capture="environment" style="display:none">
+<label class="foto-btn">📷 Zrób zdjęcie<input type="file" id="plik" accept="image/*" capture="environment" multiple></label>
+<label class="foto-btn galeria">🖼 Z galerii (kilka naraz)<input type="file" id="plikGaleria" accept="image/*" multiple></label>
 <div id="status">Wybierz typ i zrób zdjęcie — wyśle się samo</div>
 <div id="lista"></div>
+<div style="text-align:center;font-size:.72rem;color:#64748b;margin-top:28px;line-height:1.7">Agroserwis Nysa · tel. 880 109 005<br><a href="regulamin.html" style="color:#64748b">Dane osobowe i warunki</a></div>
 <script>
-const API = 'https://jjvuwpaegfgitlvqbdjb.supabase.co/functions/v1/serwis';
+/* ═══ KOPIA web/zdjecia-wysylka.js (paczka 1.12, FOTO) — zmieniać tam, potem skopiować tutaj w całości ═══ */
+// Wspólna wysyłka zdjęć zlecenia (paczka 1.12.2026, FOTO) — telefon (/mobile), tablet (/tablet) i strona /foto/:token programu.
+//  • przygotowanie: createImageBitmap ze zmniejszaniem w dekoderze (wymiary po obrocie z nagłówka JPEG, imageOrientation 'from-image');
+//    awaryjnie pełne dekodowanie albo <img> + canvas; canvas.toBlob → JPEG (dłuższy bok 1600 px, jakość 0,8) — bez base64 i JSON-a;
+//  • kolejka: przygotowanie po jednym (pamięć telefonu), do 3 wysyłek naraz (XHR — postęp na miniaturze), ponowienie zerwanej wysyłki
+//    z tym samym kluczem (serwer nie zapisze zdjęcia drugi raz), wznowienie po powrocie sieci (zdarzenie 'online').
+// docs/foto.html (GitHub Pages, droga przez chmurę) ma DOKŁADNĄ kopię tego pliku w <script> (strona chmury nie ładuje plików programu) —
+// zmiana tutaj = ta sama zmiana tam (pilnuje tego test api/60-zdjecia-binarne).
+(function (glob) {
+  'use strict';
+  const MAKS_BOK = 1600, JAKOSC = 0.8, ROWNOLEGLE = 3, PROBY = 4;
+  const ODSTEPY_MS = [1500, 4000, 10000];
+
+  // orientacja EXIF (1–8) z segmentu APP1 — t = początek nagłówka TIFF, koniec = koniec segmentu; 0 = brak / zły wpis
+  function orientacjaExif(b, t, koniec) {
+    if (t + 8 > koniec) return 0;
+    const le = b[t] === 0x49 && b[t + 1] === 0x49;
+    if (!le && !(b[t] === 0x4D && b[t + 1] === 0x4D)) return 0;
+    const u16 = o => (le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
+    const u32 = o => (le ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16)) + b[o + 3] * 0x1000000 : b[o] * 0x1000000 + ((b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]));
+    const ifd = t + u32(t + 4);
+    if (ifd + 2 > koniec) return 0;
+    const n = u16(ifd);
+    for (let k = 0; k < n && k < 200; k++) {
+      const e = ifd + 2 + k * 12;
+      if (e + 12 > koniec) return 0;
+      if (u16(e) === 0x0112) { const v = u16(e + 8); return v >= 1 && v <= 8 ? v : 0; }
+    }
+    return 0;
+  }
+  // wymiary (SOF) i orientacja z nagłówka JPEG — bez dekodowania obrazu; null = nie JPEG albo nagłówek poza podanym kawałkiem pliku
+  function naglowekJpeg(b) {
+    if (!b || b.length < 4 || b[0] !== 0xFF || b[1] !== 0xD8) return null;
+    let i = 2, orientacja = 1;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xFF) { i++; continue; }
+      const m = b[i + 1];
+      if (m === 0xFF || m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += m === 0xFF ? 1 : 2; continue; }
+      const dl = (b[i + 2] << 8) | b[i + 3];
+      if (dl < 2) return null;
+      if (m === 0xE1 && b[i + 4] === 0x45 && b[i + 5] === 0x78 && b[i + 6] === 0x69 && b[i + 7] === 0x66) {
+        orientacja = orientacjaExif(b, i + 10, Math.min(b.length, i + 2 + dl)) || orientacja;
+      }
+      if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+        const wys = (b[i + 5] << 8) | b[i + 6], szer = (b[i + 7] << 8) | b[i + 8];
+        return szer && wys ? { szer, wys, orientacja } : null;
+      }
+      if (m === 0xDA || m === 0xD9) return null;
+      i += 2 + dl;
+    }
+    return null;
+  }
+  function rozmiar(szer, wys, maks) {
+    const s = Math.min(1, maks / Math.max(szer, wys));
+    return { szer: Math.max(1, Math.round(szer * s)), wys: Math.max(1, Math.round(wys * s)) };
+  }
+
+  // plik z aparatu / galerii → { blob (image/jpeg), szer, wys, sposob, ms }; błąd = to nie zdjęcie (komunikat po polsku)
+  async function przygotuj(plik, opcje) {
+    const maks = (opcje && opcje.maks) || MAKS_BOK, jakosc = (opcje && opcje.jakosc) || JAKOSC;
+    const t0 = Date.now();
+    let zrodlo = null, sposob = '', url = null;
+    if (typeof glob.createImageBitmap === 'function') {
+      // 1) zmniejszanie w dekoderze: wymiary docelowe PO obrocie (EXIF 5–8 = zdjęcie pionowe zapisane poziomo); wynik o innych
+      //    wymiarach (przeglądarka inaczej łączy obrót ze zmniejszaniem) — odrzucony, niżej pełne dekodowanie
+      let n = null;
+      try { n = naglowekJpeg(new Uint8Array(await plik.slice(0, 262144).arrayBuffer())); } catch (e) { n = null; }
+      if (n) {
+        const obr = n.orientacja >= 5;
+        const d = rozmiar(obr ? n.wys : n.szer, obr ? n.szer : n.wys, maks);
+        try {
+          const bmp = await glob.createImageBitmap(plik, { imageOrientation: 'from-image', resizeWidth: d.szer, resizeHeight: d.wys, resizeQuality: 'high' });
+          if (bmp.width === d.szer && bmp.height === d.wys) { zrodlo = bmp; sposob = 'dekoder'; } else bmp.close();
+        } catch (e) { zrodlo = null; }
+      }
+      // 2) pełne dekodowanie (PNG / WebP / HEIC z galerii, nietypowy JPEG)
+      if (!zrodlo) { try { zrodlo = await glob.createImageBitmap(plik, { imageOrientation: 'from-image' }); sposob = 'bitmapa'; } catch (e) { zrodlo = null; } }
+    }
+    // 3) <img> — starsza przeglądarka (obrót EXIF robi sama)
+    if (!zrodlo) {
+      url = URL.createObjectURL(plik);
+      try {
+        zrodlo = await new Promise((ok, zle) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => zle(new Error('to nie jest zdjęcie')); i.src = url; });
+        sposob = 'img';
+      } catch (e) { URL.revokeObjectURL(url); throw e; }
+    }
+    try {
+      const sz = zrodlo.naturalWidth || zrodlo.width, wy = zrodlo.naturalHeight || zrodlo.height;
+      if (!sz || !wy) throw new Error('puste zdjęcie');
+      const d = rozmiar(sz, wy, maks);
+      const c = document.createElement('canvas');
+      c.width = d.szer; c.height = d.wys;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, d.szer, d.wys);   // przezroczysty PNG → białe tło (JPEG nie ma przezroczystości)
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(zrodlo, 0, 0, d.szer, d.wys);
+      const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', jakosc));
+      c.width = 0; c.height = 0;   // pamięć canvasa od razu (telefony)
+      if (!blob || !blob.size) throw new Error('nie udało się przygotować zdjęcia');
+      return { blob, szer: d.szer, wys: d.wys, sposob, ms: Date.now() - t0 };
+    } finally {
+      if (zrodlo && typeof zrodlo.close === 'function') zrodlo.close();
+      if (url) URL.revokeObjectURL(url);
+    }
+  }
+
+  // jedna wysyłka binarna (XHR — postęp wysyłania); → { status (0 = sieć / limit czasu), json, wyslane (całe ciało doszło) }
+  function wyslij(adres, blob, naglowki, postep, timeoutMs) {
+    return new Promise(ok => {
+      const x = new XMLHttpRequest();
+      let wyslane = false;
+      x.open('POST', adres);
+      x.timeout = timeoutMs || 90000;
+      Object.keys(naglowki || {}).forEach(k => x.setRequestHeader(k, naglowki[k]));
+      if (x.upload) {
+        x.upload.onprogress = e => { if (e.lengthComputable && postep) postep(e.total ? e.loaded / e.total : 0); };
+        x.upload.onload = () => { wyslane = true; };
+      }
+      x.onload = () => { let j = null; try { j = JSON.parse(x.responseText); } catch (e) { j = null; } ok({ status: x.status, json: j, wyslane: true }); };
+      x.onerror = () => ok({ status: 0, json: null, wyslane });
+      x.ontimeout = () => ok({ status: 0, json: null, wyslane, limitCzasu: true });
+      x.onabort = () => ok({ status: 0, json: null, wyslane });
+      x.send(blob);
+    });
+  }
+  function nowyKlucz() {
+    const b = new Uint8Array(12);
+    if (glob.crypto && glob.crypto.getRandomValues) glob.crypto.getRandomValues(b); else for (let i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256);
+    return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Kolejka zdjęć. o: { adres(z) → URL wysyłki, naglowki(z) → {}, wyslij(z, blob, postep) → odpowiedź jak wyslij() (zamiast adresu —
+  // własny sposób wysyłki), naZmiane(z) — zmiana stanu (dodane / przygotowane / wysyła / gotowe /
+  // błąd), naPostep(z) — postęp wysyłki, naGotowe(z), naOdmowe(z, odp) — ostateczna odmowa serwera, naKoniec({ ok, bledy, ostatni }) —
+  // wszystko z partii obsłużone; rownolegle (3), proby (4), maks, jakosc, idempotentne (true: klucz w adresie — ponowienie zawsze;
+  // false: tylko gdy ciało nie doszło) }. Zadanie: { id, klucz, meta, stan: 'przygotowanie' | 'czeka' | 'wysyla' | 'ok' | 'blad',
+  // postep 0–1, miniatura (blob: URL przygotowanego zdjęcia), proba, blad, wynik (JSON serwera) }.
+  function kolejka(o) {
+    o = o || {};
+    const zad = [];
+    let nr = 0, przygotowuje = 0, wysyla = 0, partia = { ok: 0, bledy: 0, ostatni: '' };
+    const wolaj = (f, ...a) => { try { if (typeof f === 'function') f(...a); } catch (e) { /* widok nie może zatrzymać kolejki */ } };
+    function dalej() {
+      if (!przygotowuje) { const z = zad.find(x => x.stan === 'przygotowanie'); if (z) przygotujJedno(z); }
+      while (wysyla < (o.rownolegle || ROWNOLEGLE)) {
+        const z = zad.find(x => x.stan === 'czeka' && !x._ponowT);
+        if (!z) break;
+        wyslijJedno(z);
+      }
+      if (zad.some(x => x.stan === 'przygotowanie' || x.stan === 'czeka' || x.stan === 'wysyla') || (!partia.ok && !partia.bledy)) return;
+      const p = partia;
+      partia = { ok: 0, bledy: 0, ostatni: '' };
+      wolaj(o.naKoniec, p);
+    }
+    async function przygotujJedno(z) {
+      przygotowuje++;
+      try {
+        const p = await przygotuj(z._plik, { maks: o.maks, jakosc: o.jakosc });
+        if (zad.includes(z)) {
+          Object.assign(z, { _blob: p.blob, szer: p.szer, wys: p.wys, rozmiar: p.blob.size, sposob: p.sposob, msPrzygotowania: p.ms, stan: 'czeka' });
+          z.miniatura = URL.createObjectURL(p.blob);
+        }
+      } catch (e) {
+        // nie zdjęcie / nie da się odczytać — bez kafelka (nie ma czego ponawiać), tylko w podsumowaniu partii
+        if (zad.includes(z)) {
+          z.stan = 'blad'; z.blad = (e && e.message) || 'nie udało się odczytać zdjęcia';
+          partia.bledy++; partia.ostatni = z.blad;
+          zad.splice(zad.indexOf(z), 1);
+        }
+      }
+      z._plik = null;   // oryginał (kilka MB) już niepotrzebny
+      przygotowuje--;
+      wolaj(o.naZmiane, z);
+      dalej();
+    }
+    async function wyslijJedno(z) {
+      wysyla++;
+      z.stan = 'wysyla'; z.postep = 0; z.proba++;
+      wolaj(o.naZmiane, z);
+      const postep = f => { z.postep = f; wolaj(o.naPostep, z); };
+      let r;
+      try {
+        r = o.wyslij ? await o.wyslij(z, z._blob, postep)   // własna wysyłka (docs/foto.html: JSON z base64 do funkcji chmury)
+          : await wyslij(o.adres(z), z._blob, o.naglowki ? o.naglowki(z) : {}, postep, o.timeoutMs);
+      } catch (e) { r = { status: 0, json: null, wyslane: false }; }
+      wysyla--;
+      if (z.stan !== 'wysyla') { dalej(); return; }   // usunięte w trakcie
+      if (r.status >= 200 && r.status < 300 && r.json && r.json.ok !== false) {
+        z.stan = 'ok'; z.postep = 1; z.wynik = r.json; z.blad = ''; z._blob = null;
+        partia.ok++;
+        wolaj(o.naZmiane, z); wolaj(o.naGotowe, z);
+      } else {
+        const msg = (r.json && (r.json.error || r.json.blad)) || (r.status ? `błąd serwera (${r.status})` : 'brak połączenia z serwerem');
+        const chwilowy = r.status === 0 || r.status === 408 || r.status === 500 || r.status === 502 || r.status === 503 || r.status === 504;
+        if (chwilowy && (o.idempotentne !== false || !r.wyslane) && z.proba < (o.proby || PROBY)) {
+          z.stan = 'czeka'; z.blad = msg; z.postep = 0;
+          z._ponowT = setTimeout(() => { z._ponowT = null; dalej(); }, ODSTEPY_MS[z.proba - 1] || ODSTEPY_MS[ODSTEPY_MS.length - 1]);
+        } else {
+          z.stan = 'blad'; z.blad = msg; z.status = r.status;
+          partia.bledy++; partia.ostatni = msg;
+          wolaj(o.naOdmowe, z, r);
+        }
+        wolaj(o.naZmiane, z);
+      }
+      dalej();
+    }
+    // powrót sieci — czekające na ponowienie idą od razu
+    if (glob.addEventListener) glob.addEventListener('online', () => { zad.forEach(z => { if (z._ponowT) { clearTimeout(z._ponowT); z._ponowT = null; } }); dalej(); });
+    return {
+      dodaj(pliki, meta) {
+        const nowe = [];
+        for (const plik of Array.from(pliki || [])) {
+          const z = { id: 'k' + (++nr), klucz: nowyKlucz(), meta: Object.assign({}, meta || {}), stan: 'przygotowanie', postep: 0, proba: 0, miniatura: '', blad: '', _plik: plik };
+          zad.push(z); nowe.push(z);
+        }
+        if (nowe.length) { wolaj(o.naZmiane, nowe[0]); dalej(); }
+        return nowe;
+      },
+      zadania(filtr) { return zad.filter(z => !filtr || filtr(z)); },
+      // ponowienie po ostatecznym błędzie (przycisk na kafelku) — ten sam klucz
+      ponow(id) {
+        const z = zad.find(x => x.id === id && x.stan === 'blad' && x._blob);
+        if (!z) return false;
+        z.stan = 'czeka'; z.proba = 0; z.blad = '';
+        wolaj(o.naZmiane, z); dalej();
+        return true;
+      },
+      usun(id) {
+        const i = zad.findIndex(x => x.id === id);
+        if (i < 0) return false;
+        const z = zad[i];
+        if (z._ponowT) clearTimeout(z._ponowT);
+        if (z.miniatura) { try { URL.revokeObjectURL(z.miniatura); } catch (e) { /* nic */ } }
+        z.stan = 'usuniete'; zad.splice(i, 1);
+        dalej();
+        return true;
+      },
+      w_toku() { return zad.some(x => x.stan === 'przygotowanie' || x.stan === 'czeka' || x.stan === 'wysyla'); },
+    };
+  }
+
+  glob.ZdjeciaWysylka = { przygotuj, kolejka, naglowekJpeg, wyslij, MAKS_BOK, JAKOSC };
+})(typeof window !== 'undefined' ? window : globalThis);
+/* ═══ koniec kopii web/zdjecia-wysylka.js ═══ */
+</script>
+<script>
+// paczka 1.12 (FOTO): szybsze przygotowanie (dekoder, 1600 px, JPEG 0,8), kilka zdjęć w kolejce z postępem na miniaturze.
+// Paczka 12.12 (D5): do chmury PO JEDNYM — funkcja `serwis` nazywa plik po milisekundach (`typ_<Date.now()>.jpg`, bez upsert), więc dwa
+// zdjęcia w tej samej milisekundzie = „Błąd zapisu zdjęcia”. Równoległość to opcja wywołania kolejki (kopia modułu wyżej bez zmian);
+// strona programu /foto/ oraz telefon i tablet wysyłają dalej po 3 naraz.
+const API ='https://jjvuwpaegfgitlvqbdjb.supabase.co/functions/v1/serwis';
 const token = (location.hash || location.search).replace(/^[#?]/,'').replace(/^token=/,'').replace(/[^a-f0-9]/g,'');
 const e = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 let typ = 'przed';
@@ -42,22 +301,41 @@ fetch(API + '/api/sledz/' + token).then(r => r.ok ? r.json() : null).then(z => {
   document.getElementById('numer').textContent = z.numer || '';
   document.getElementById('info').innerHTML = e((z.klient_imie||'')) + (z.marka||z.model ? ' · ' + e([z.marka,z.model].filter(Boolean).join(' ')) : '');
 }).catch(()=>{});
-document.getElementById('plik').addEventListener('change', async (ev) => {
-  const plik = ev.target.files[0]; ev.target.value = '';
-  if (!plik) return;
-  const st = document.getElementById('status'); st.textContent = 'Wysyłanie...';
-  try {
-    const bmp = await createImageBitmap(plik);
-    const skala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width*skala); c.height = Math.round(bmp.height*skala);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const data = c.toDataURL('image/jpeg', 0.82);
-    const r = await fetch(API + '/api/foto/' + token, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ typ, data }) });
-    if (!r.ok) throw new Error(r.status);
-    st.textContent = '✓ Wysłano! Możesz zrobić kolejne';
-    const img = document.createElement('img'); img.src = data;
-    document.getElementById('lista').prepend(img);
-  } catch { st.textContent = '✗ Nie udało się wysłać — spróbuj jeszcze raz'; st.style.color = '#f87171'; setTimeout(()=>{st.style.color='#4ade80';},2500); }
+const st = document.getElementById('status'), lista = document.getElementById('lista');
+function stan(tekst, blad) { st.textContent = tekst; st.style.color = blad ? '#f87171' : '#4ade80'; }
+function kafelek(z) {
+  let k = document.querySelector('.kaf[data-id="' + z.id + '"]');
+  if (!k) { k = document.createElement('div'); k.className = 'kaf'; k.dataset.id = z.id; k.innerHTML = '<div class="pas"><i></i></div><span class="znak"></span>'; lista.prepend(k); }
+  if (z.miniatura && !k.querySelector('img')) { const i = document.createElement('img'); i.alt = ''; i.src = z.miniatura; k.prepend(i); }
+  k.className = 'kaf ' + z.stan;
+  k.querySelector('.pas i').style.width = Math.round((z.stan === 'ok' ? 1 : z.postep || 0) * 100) + '%';
+  k.querySelector('.znak').textContent = z.stan === 'ok' ? '✓' : z.stan === 'blad' ? '!' : '';
+  const b = k.querySelector('button');
+  if (z.stan === 'blad' && !b) { const p = document.createElement('button'); p.textContent = '⟳ Ponów'; p.onclick = () => kol.ponow(z.id); k.appendChild(p); }
+  else if (z.stan !== 'blad' && b) b.remove();
+}
+// funkcja chmury `serwis` przyjmuje JSON z base64; bez klucza zdjęcia — ponowienie tylko, gdy zdjęcie nie doszło (bez dubla w chmurze)
+const doBase64 = b => new Promise((ok, zle) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => zle(new Error('nie udało się odczytać zdjęcia')); r.readAsDataURL(b); });
+const kol = ZdjeciaWysylka.kolejka({
+  rownolegle: 1,          // D5: po jednym (nazwa pliku w chmurze = milisekunda)
+  idempotentne: false,
+  wyslij: async (z, blob, postep) => ZdjeciaWysylka.wyslij(API + '/api/foto/' + token, JSON.stringify({ typ: z.meta.typ, data: await doBase64(blob) }), { 'Content-Type': 'application/json' }, postep),
+  naZmiane: z => {
+    if (z.stan === 'blad' && !z.proba) { const k = document.querySelector('.kaf[data-id="' + z.id + '"]'); if (k) k.remove(); }   // nie zdjęcie
+    kol.zadania().forEach(kafelek);
+    const w = kol.zadania(x => x.stan !== 'ok' && x.stan !== 'blad').length;
+    if (w) stan('Wysyłanie: ' + w + ' — możesz robić kolejne zdjęcia');
+  },
+  naPostep: kafelek,
+  // komunikat serwisu (np. 429 „Za dużo zdjęć w krótkim czasie — spróbuj za godzinę”, limit zdjęć zlecenia)
+  naKoniec: p => p.bledy ? stan('✗ Nie udało się wysłać' + (p.ok + p.bledy > 1 ? ' ' + p.bledy + ' z ' + (p.ok + p.bledy) : '') + ': ' + (p.ostatni || 'spróbuj jeszcze raz'), true)
+    : stan('✓ Wysłano! Możesz zrobić kolejne'),
 });
+function wybrane(ev) {
+  const pliki = Array.from(ev.target.files || []);
+  ev.target.value = '';
+  if (pliki.length) kol.dodaj(pliki, { typ });
+}
+document.getElementById('plik').addEventListener('change', wybrane);
+document.getElementById('plikGaleria').addEventListener('change', wybrane);
 </script></body></html>
